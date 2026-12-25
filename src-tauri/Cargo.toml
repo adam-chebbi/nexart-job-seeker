@@ -1,6 +1,6 @@
 [package]
 name = "nexart-job-seeker"
-version = "0.1.0"
+version = "1.0.0"
 description = "Nexart Job Seeker: find the companies that can hire you, and apply well"
 authors = ["Adam CHEBBI"]
 license = "MIT"

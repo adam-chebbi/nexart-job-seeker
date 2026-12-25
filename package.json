@@ -1,7 +1,7 @@
 {
   "name": "nexart-job-seeker",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "Desktop job search for Tunisia and France: CV reading, trusted company data, careful spontaneous applications. Personal use.",
   "scripts": {
