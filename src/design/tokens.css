@@ -1,0 +1,260 @@
+/* ============================================================
+   Nexart HQ design tokens. The single source of truth.
+   Brand (PRD 9.4): night #0F1724, dawn #F3F6F7, sunrise #EC6B2D.
+   Sunrise means "needs you" and nothing else.
+   Documentation: design-system/design-tokens.md
+   ============================================================ */
+
+:root {
+  /* ---------- brand (raw; use the semantic tokens below in screens) ---------- */
+  --brand-night: #0f1724;
+  --brand-dawn: #f3f6f7;
+  --brand-sunrise: #ec6b2d;
+
+  /* ---------- typography ---------- */
+  --font-ui: "Inter Variable", system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic", "Geeza Pro", sans-serif;
+  --font-title: "Fraunces Variable", Georgia, "Noto Naskh Arabic", serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  --text-xs: 12px; /* captions, counts, table headers */
+  --text-sm: 13px; /* secondary text, dense tables, help */
+  --text-md: 14px; /* body, controls (base) */
+  --text-lg: 16px; /* lead text, large inputs */
+  --text-xl: 20px; /* panel and dialog titles */
+  --text-2xl: 24px; /* section heroes, floor names */
+  --text-3xl: 30px; /* page titles */
+  --text-num-lg: 26px; /* key figures (KPIs, totals) */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.6;
+
+  --tracking-tight: -0.01em;
+  --tracking-normal: 0;
+  --tracking-caps: 0.06em;
+
+  /* ---------- spacing (4 px grid, with 2 and 6 for fine work) ---------- */
+  --space-0: 0;
+  --space-px: 1px;
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-1-5: 6px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* ---------- shape ---------- */
+  --radius-xs: 2px; /* bars, progress */
+  --radius-sm: 4px; /* kbd, chips, code */
+  --radius-md: 6px; /* controls, rows, menus items */
+  --radius-lg: 10px; /* cards, dialogs, panels */
+  --radius-full: 999px; /* pills, counts, dots */
+
+  --border-width: 1px;
+  --border-width-strong: 2px; /* focus ring, selected */
+  --border-width-accent: 3px; /* left accent on notices */
+
+  /* ---------- controls ---------- */
+  --control-sm: 28px;
+  --control-md: 36px;
+  --control-lg: 40px;
+
+  /* ---------- icons (Lucide, stroke 1.75) ---------- */
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 20px;
+  --icon-xl: 28px;
+  --icon-stroke: 1.75;
+
+  /* ---------- layers ---------- */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-dropdown: 30;
+  --z-overlay: 40; /* palette, Ask panel */
+  --z-popover: 50; /* update popup */
+  --z-modal: 60;
+  --z-toast: 70;
+  --z-tooltip: 80;
+
+  /* ---------- motion: short and meaningful (PRD 9.4) ---------- */
+  --duration-fast: 120ms;
+  --duration-normal: 160ms;
+  --duration-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ---------- layout ---------- */
+  --topbar-h: 52px;
+  --statusbar-h: 40px;
+  --placebar-h: 44px;
+  --sidebar-w: 192px;
+  --sidebar-w-collapsed: 56px;
+  --rail-w: 156px;
+  --content-max: 1040px; /* reading pages */
+  --content-wide: 1320px; /* tables, calendars, split views */
+  --page-pad-x: var(--space-8);
+  --page-pad-y: var(--space-6);
+  --dialog-sm: 460px;
+  --dialog-md: 620px;
+  --dialog-lg: 760px;
+  --drawer-w: 440px;
+
+  /* ============ dark theme (default: the building at first light) ============ */
+  --color-bg: #0f1724;
+  --color-surface: #151f2e;
+  --color-surface-raised: #1c2839;
+  --color-surface-sunken: #0b121c;
+  --color-overlay: rgba(6, 10, 18, 0.6);
+
+  --color-border: #273447;
+  --color-border-strong: #3b4c63;
+  --color-divider: #1f2b3c;
+
+  --color-text: #f3f6f7;
+  --color-text-secondary: #c3ccd6;
+  --color-text-muted: #94a2b4;
+  --color-text-disabled: #5d6b7d;
+  --color-text-inverse: #0f1724;
+
+  --color-hover: rgba(243, 246, 247, 0.06);
+  --color-active: rgba(243, 246, 247, 0.1);
+  --color-selected: rgba(143, 180, 255, 0.14);
+  --color-focus: #8fb4ff;
+
+  /* Primary = ink: the one main action per view. */
+  --color-primary: #f3f6f7;
+  --color-primary-hover: #dfe5ea;
+  --color-on-primary: #0f1724;
+
+  /* Secondary = sky: information, links in context, focus. */
+  --color-secondary: #8fb4ff;
+
+  /* Accent = sunrise: only what needs the owner. */
+  --color-accent: #ec6b2d;
+  --color-accent-text: #f0814d;
+  --color-accent-soft: rgba(236, 107, 45, 0.14);
+  --color-on-accent: #0f1724;
+
+  --color-success: #3fa796;
+  --color-success-soft: rgba(63, 167, 150, 0.14);
+  --color-warning: #e0a43a;
+  --color-warning-soft: rgba(224, 164, 58, 0.14);
+  --color-error: #f07171;
+  --color-error-soft: rgba(240, 113, 113, 0.12);
+  --color-error-fill: #c53030; /* danger buttons; white text passes 5.4:1 */
+  --color-info: #8fb4ff;
+  --color-info-soft: rgba(143, 180, 255, 0.12);
+
+  /* Charts: categorical order, checked on both themes. */
+  /* Series colors, fixed order, checked with the dataviz validator (OKLab CVD
+     and contrast) on --color-surface. Sunrise is never a series: it means "needs you". */
+  --chart-1: #338ced;
+  --chart-2: #00a888;
+  --chart-3: #d28e05;
+  --chart-4: #9887ef;
+  --chart-context: #94a2b4;
+  --chart-grid: #273447;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.45);
+
+  color-scheme: dark;
+}
+
+/* ============ light theme (dawn) ============ */
+:root[data-theme="light"] {
+  --color-bg: #f3f6f7;
+  --color-surface: #ffffff;
+  --color-surface-raised: #e9eef1;
+  --color-surface-sunken: #f8fafb;
+  --color-overlay: rgba(15, 23, 36, 0.4);
+
+  --color-border: #d5dce2;
+  --color-border-strong: #aab6c1;
+  --color-divider: #e4e9ed;
+
+  --color-text: #0f1724;
+  --color-text-secondary: #334155;
+  --color-text-muted: #566577;
+  --color-text-disabled: #9aa6b2;
+  --color-text-inverse: #f3f6f7;
+
+  --color-hover: rgba(15, 23, 36, 0.05);
+  --color-active: rgba(15, 23, 36, 0.09);
+  --color-selected: rgba(43, 95, 217, 0.1);
+  --color-focus: #2b5fd9;
+
+  --color-primary: #0f1724;
+  --color-primary-hover: #273447;
+  --color-on-primary: #f3f6f7;
+
+  --color-secondary: #2b5fd9;
+
+  --color-accent-text: #b54a17;
+  --color-accent-soft: rgba(236, 107, 45, 0.12);
+
+  --color-success: #1b7063;
+  --color-success-soft: rgba(31, 122, 108, 0.1);
+  --color-warning: #8a5a00;
+  --color-warning-soft: rgba(224, 164, 58, 0.16);
+  --color-error: #b42828;
+  --color-error-soft: rgba(180, 40, 40, 0.08);
+  --color-info: #2b5fd9;
+  --color-info-soft: rgba(43, 95, 217, 0.08);
+
+  /* Slots 2 and 3 are under 3:1 on white: charts always carry labels and a table view. */
+  --chart-1: #257de0;
+  --chart-2: #00b894;
+  --chart-3: #f2a600;
+  --chart-4: #6a4ce2;
+  --chart-context: #566577;
+  --chart-grid: #e4e9ed;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 36, 0.08);
+  --shadow-md: 0 6px 16px rgba(15, 23, 36, 0.1);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 36, 0.16);
+
+  color-scheme: light;
+}
+
+/* ============ compatibility names (older screens; prefer --color-*) ============ */
+:root,
+:root[data-theme="light"] {
+  --bg: var(--color-bg);
+  --panel: var(--color-surface);
+  --raised: var(--color-surface-raised);
+  --line: var(--color-border);
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --focus: var(--color-focus);
+  --sunrise: var(--color-accent);
+  --sunrise-soft: var(--color-accent-soft);
+  --sunrise-text: var(--color-accent-text);
+  --on-sunrise: var(--color-on-accent);
+  --done: var(--color-success);
+  --blocked: var(--color-error);
+  --shadow: var(--shadow-lg);
+  --radius: var(--radius-md);
+  --speed: var(--duration-normal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0.01ms;
+    --duration-normal: 0.01ms;
+    --duration-slow: 0.01ms;
+  }
+}

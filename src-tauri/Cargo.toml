@@ -1,0 +1,56 @@
+[package]
+name = "nexart-job-seeker"
+version = "0.1.0"
+description = "Nexart Job Seeker: find the companies that can hire you, and apply well"
+authors = ["Adam CHEBBI"]
+license = "MIT"
+repository = "https://github.com/adam-chebbi/nexart-job-seeker"
+edition = "2024"
+publish = false
+
+[lib]
+name = "nexart_job_seeker_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Local database: companies, contacts, jobs, tenders, provenance, history. FTS5 search.
+rusqlite = { version = "0.44", features = ["bundled"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "http2", "query", "form"] }
+keyring = "4.2.0"
+sha2 = "0.11.3"
+base64 = "0.23.1"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "time", "sync", "process", "fs"] }
+# Browser automation over the Chrome DevTools Protocol (local websocket only).
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+scraper = "0.29"
+feed-rs = "3.1"
+url = "2.5"
+regex = "1.13"
+strsim = "0.11"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+fastrand = "2.5"
+rust_xlsxwriter = "0.107"
+# Email: send with an app password (SMTP), read replies (IMAP, read-only).
+lettre = { version = "0.11.26", default-features = false, features = ["smtp-transport", "builder", "hostname", "rustls", "aws-lc-rs", "webpki-roots"] }
+imap = { version = "3.0.0-alpha.15", default-features = false }
+mail-parser = "1.0.6"
+rustls = { version = "0.23.49", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
+webpki-roots = "1.0.12"
+tauri-plugin-updater = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
