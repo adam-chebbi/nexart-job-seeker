@@ -22,6 +22,7 @@ import { DataScreen } from "./DataIO";
 import { SettingsScreen } from "./Settings";
 import { ComplianceScreen } from "./Compliance";
 import { UsageScreen } from "./Usage";
+import { HealthScreen } from "./Health";
 
 const COLLAPSE_KEY = "nexart-js:sidebar";
 
@@ -152,6 +153,7 @@ export function Shell() {
           {screen === "settings" && <SettingsScreen />}
           {screen === "compliance" && <ComplianceScreen />}
           {screen === "usage" && <UsageScreen />}
+          {screen === "health" && <HealthScreen />}
         </ErrorBoundary>
         {company != null && (
           <ErrorBoundary key={`c${company}`}>
@@ -225,7 +227,7 @@ function TopBar({ onSearch }: { onSearch(): void }) {
 
 /** What the app is doing right now, always visible. */
 function StatusBar() {
-  const { tasks, paused, go } = useStore();
+  const { tasks, paused, go, health } = useStore();
   const now = running(tasks);
   const top = now[0];
   return (
@@ -250,6 +252,15 @@ function StatusBar() {
           <span className="muted">{t("Idle. Scheduled collection runs on its own; you can watch it here.")}</span>
         </>
       )}
+      <button
+        className={`btn btn-ghost btn-small status-health health-${health.level}`}
+        onClick={() => go("health")}
+        data-tip={health.problems[0] ?? t("Everything works")}
+        aria-label={health.level === "ok" ? t("Health: everything works") : tn(health.problems.length, "Health: {n} problem", "Health: {n} problems")}
+      >
+        <span className={`dot ${health.level === "ok" ? "done" : health.level === "warn" ? "warn" : "failed"}`} aria-hidden />
+        {health.level === "ok" ? t("Healthy") : tn(health.problems.length, "{n} problem", "{n} problems")}
+      </button>
       <button className="btn btn-ghost btn-small status-open" onClick={() => go("monitor")}>
         <Icon name="activity" size={14} /> {t("Live activity")}
       </button>

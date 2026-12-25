@@ -8,7 +8,9 @@ use crate::db::Db;
 const SQL: &str = "SELECT c.id, c.sector, c.governorate, c.delegation, c.country, c.size, c.hiring, c.phone, c.name || ' ' || COALESCE(c.activity,'') || ' ' || COALESCE(c.description,''), c.score,
   (SELECT COUNT(*) FROM jobs j WHERE j.company_id=c.id),
   (SELECT COUNT(*) FROM contacts k WHERE k.company_id=c.id AND k.email IS NOT NULL AND k.opted_out=0 AND k.role_kind IN ('hr','recruiter')),
-  (SELECT COUNT(*) FROM contacts k WHERE k.company_id=c.id AND k.email IS NOT NULL AND k.opted_out=0 AND k.role_kind NOT IN ('hr','recruiter'))
+  (SELECT COUNT(*) FROM contacts k WHERE k.company_id=c.id AND k.email IS NOT NULL AND k.opted_out=0 AND k.role_kind NOT IN ('hr','recruiter')),
+  (SELECT COUNT(*) FROM contacts k WHERE k.company_id=c.id AND k.opted_out=0 AND k.role_kind IN ('founder','executive','manager')),
+  EXISTS (SELECT 1 FROM signals s WHERE s.company_id=c.id AND s.kind='risk' AND COALESCE(s.published_at, s.created) > (strftime('%s','now') - 365*86400) * 1000)
   FROM companies c";
 
 struct Row {
@@ -25,6 +27,8 @@ struct Row {
     jobs: i64,
     hr: i64,
     other: i64,
+    decision: i64,
+    risk: bool,
 }
 
 fn read(r: &rusqlite::Row) -> rusqlite::Result<Row> {
@@ -42,12 +46,14 @@ fn read(r: &rusqlite::Row) -> rusqlite::Result<Row> {
         jobs: r.get(10)?,
         hr: r.get(11)?,
         other: r.get(12)?,
+        decision: r.get(13)?,
+        risk: r.get::<_, i64>(14)? != 0,
     })
 }
 
 fn compute(r: &Row, t: &Targets) -> (i64, Vec<String>) {
     score(
-        &ScoreInput { sector: r.sector.as_deref(), governorate: r.gov.as_deref(), delegation: r.del.as_deref(), country: &r.country, size: r.size.as_deref(), hiring: r.hiring, jobs: r.jobs, hr_emails: r.hr, other_emails: r.other, has_phone: r.phone, text: r.text.clone() },
+        &ScoreInput { sector: r.sector.as_deref(), governorate: r.gov.as_deref(), delegation: r.del.as_deref(), country: &r.country, size: r.size.as_deref(), hiring: r.hiring, jobs: r.jobs, hr_emails: r.hr, other_emails: r.other, has_phone: r.phone, text: r.text.clone(), decision_makers: r.decision, risk: r.risk },
         t,
     )
 }

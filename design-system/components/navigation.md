@@ -7,5 +7,5 @@
 | In-page tabs | `<Tabs>` | Arrow keys, Home/End, ARIA tabs pattern |
 | Command palette | `Palette` in Shell | Ctrl+K: searches the local database (companies, contacts, jobs, tenders, news) and every screen |
 | Automation switch | `.automation-switch` | Pause/resume all background work |
-| Status bar | `.statusbar` | Live task, its step and progress; link to Live activity |
+| Status bar | `.statusbar` | Live task, its step and progress; health level (green, orange, red) linking to Health; link to Live activity |
 | Drawer | `.company-drawer` | Company details over any screen; Esc closes |

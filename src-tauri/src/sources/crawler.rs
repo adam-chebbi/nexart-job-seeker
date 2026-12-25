@@ -12,6 +12,7 @@ use std::sync::LazyLock;
 
 use super::Ctx;
 use super::fetch::{self, links, visible_text};
+use crate::classify;
 use crate::db::{json_str, now_ms};
 use crate::normalize::{self, Item, RawCompany, RawContact, RawJob, RawTender};
 
@@ -255,7 +256,8 @@ pub fn useful_links(html: &str, base: &str) -> Vec<(String, &'static str)> {
         ("careers", &["carriere", "careers", "career", "recrutement", "emploi", "jobs", "join", "rejoindre", "rejoignez", "talent", "candidature", "travailler"]),
         ("contact", &["contact", "nous-contacter", "contactez", "contact-us", "joindre"]),
         ("legal", &["mentions-legales", "mentions", "legal", "imprint", "impressum"]),
-        ("about", &["a-propos", "about", "qui-sommes", "equipe", "team", "societe", "entreprise"]),
+        ("team", &["equipe", "team", "leadership", "management", "direction", "dirigeant", "gouvernance", "governance", "our-people", "nos-experts", "fondateur", "founders", "board", "comite"]),
+        ("about", &["a-propos", "about", "qui-sommes", "societe", "entreprise", "who-we-are"]),
     ];
     let mut out: Vec<(String, &'static str)> = Vec::new();
     for (kind, words) in kinds {
@@ -361,11 +363,80 @@ pub fn ld_items(lds: &[Value], country: &str, page_url: &str) -> Vec<Item> {
     out
 }
 
+// ---------- people on team and leadership pages ----------
+
+/// A plausible person name: 2 to 4 capitalised words, letters only, no role words.
+fn looks_like_name(s: &str) -> bool {
+    let words: Vec<&str> = s.split_whitespace().collect();
+    if !(2..=4).contains(&words.len()) || s.len() > 48 {
+        return false;
+    }
+    let particles = ["de", "du", "des", "la", "le", "ben", "bin", "el", "al", "van", "von", "d'"];
+    let ok = words.iter().all(|w| {
+        let first = w.chars().next().unwrap_or(' ');
+        (first.is_uppercase() || particles.contains(&w.to_lowercase().as_str())) && w.chars().all(|c| c.is_alphabetic() || c == '-' || c == '\'' || c == '’' || c == '.')
+    });
+    let headings = ["notre", "nos", "our", "the", "meet", "equipe", "team", "contact", "direction", "leadership", "management", "board", "comite", "conseil", "services", "about", "propos", "nous", "rejoignez", "join", "news", "actualites", "groupe", "group", "mot", "message"];
+    ok && classify::role_kind(s) == "other" && !words.iter().any(|w| headings.contains(&normalize::fold(w).as_str()))
+}
+
+/// Named people with their job title, from schema.org Person data and from
+/// "Name" next to "Title" lines (the usual team-page card). Only people whose
+/// title says they decide or hire are kept.
+pub fn people_in(html: &str) -> Vec<RawContact> {
+    let mut out: Vec<RawContact> = Vec::new();
+    let mut push = |name: String, role: String, email: Option<String>, linkedin: Option<String>| {
+        let kind = classify::role_kind(&role);
+        if kind != "other" && !out.iter().any(|c| c.name.eq_ignore_ascii_case(&name)) && out.len() < 40 {
+            out.push(RawContact { name, role, email: email.and_then(|e| normalize::clean_email(&e)), linkedin, ..Default::default() });
+        }
+    };
+    for v in json_ld(html) {
+        if ld_type(&v).contains("Person")
+            && let (Some(name), Some(role)) = (json_str(&v, &["name"]), json_str(&v, &["jobTitle"]))
+        {
+            let linkedin = match v.get("sameAs") {
+                Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).find(|s| s.contains("linkedin.com/in/")).map(str::to_string),
+                Some(Value::String(s)) if s.contains("linkedin.com/in/") => Some(s.clone()),
+                _ => None,
+            };
+            push(name, role, json_str(&v, &["email"]), linkedin);
+        }
+    }
+    let doc = scraper::Html::parse_document(html);
+    let skip = ["script", "style", "noscript", "svg", "template", "nav", "footer", "header"];
+    let lines: Vec<String> = doc
+        .root_element()
+        .descendants()
+        .filter_map(|n| {
+            let t = n.value().as_text()?.trim();
+            let hidden = n.ancestors().any(|a| a.value().as_element().is_some_and(|e| skip.contains(&e.name())));
+            (!t.is_empty() && !hidden).then(|| t.split_whitespace().collect::<Vec<_>>().join(" "))
+        })
+        .collect();
+    for (i, line) in lines.iter().enumerate() {
+        if !looks_like_name(line) {
+            continue;
+        }
+        // The title is the next line; the line before counts only when the
+        // next one is missing or is another name (title-above-name cards).
+        let next = lines.get(i + 1).filter(|n| !looks_like_name(n));
+        let candidate = match next {
+            Some(n) => Some(n),
+            None => i.checked_sub(1).and_then(|j| lines.get(j)),
+        };
+        if let Some(role) = candidate.filter(|r| r.len() <= 90 && classify::role_kind(r) != "other") {
+            push(line.clone(), role.clone(), None, None);
+        }
+    }
+    out
+}
+
 // ---------- website enrichment ----------
 
 pub async fn enrich_websites(ctx: &Ctx<'_>) -> Result<(), String> {
     let per_run = ctx.source.config.get("perRun").and_then(Value::as_u64).unwrap_or(40) as i64;
-    let max_pages = ctx.source.config.get("maxPagesPerSite").and_then(Value::as_u64).unwrap_or(4) as usize;
+    let max_pages = ctx.source.config.get("maxPagesPerSite").and_then(Value::as_u64).unwrap_or(5) as usize;
     let stale = now_ms() - 60 * 86_400_000;
     let list: Vec<(i64, String, String, String)> = ctx.db.with(|c| {
         let mut st = c.prepare("SELECT id, name, website, country FROM companies WHERE website IS NOT NULL AND opted_out=0 AND (enriched_at IS NULL OR enriched_at<?1) ORDER BY score DESC, id LIMIT ?2")?;
@@ -380,12 +451,12 @@ pub async fn enrich_websites(ctx: &Ctx<'_>) -> Result<(), String> {
             break;
         }
         ctx.task.progress(i, list.len());
-        ctx.task.step(format!("{name}: home page"), "Looking for published HR and contact addresses, phones and a careers page.");
+        ctx.task.step(format!("{name}: home page"), "Looking for published HR and contact addresses, phones, a careers page and the team or leadership page.");
         let found = enrich_one(ctx, &website.clone(), country, max_pages).await;
         let mut raw = RawCompany { name: name.clone(), country: country.clone(), website: Some(website.clone()), ..Default::default() };
         match found {
             Ok(f) => {
-                ctx.task.log(format!("{name}: {} email(s), {} phone(s){}", f.emails.len(), f.phones.len(), if f.careers.is_some() { ", careers page" } else { "" }));
+                ctx.task.log(format!("{name}: {} email(s), {} phone(s), {} decision-maker(s){}", f.emails.len(), f.phones.len(), f.people.len(), if f.careers.is_some() { ", careers page" } else { "" }));
                 raw.phone = f.phones.first().cloned();
                 raw.careers_url = f.careers.clone();
                 raw.hiring = f.hiring;
@@ -394,6 +465,13 @@ pub async fn enrich_websites(ctx: &Ctx<'_>) -> Result<(), String> {
                 let mut items = vec![Item::Company(raw)];
                 items.extend(f.structured);
                 ctx.save(items, &f.evidence_url)?;
+                // People are saved with the page they were read on, so their provenance is exact.
+                if let Some(team_url) = &f.people_url
+                    && !f.people.is_empty()
+                {
+                    let raw = RawCompany { name: name.clone(), country: country.clone(), website: Some(website.clone()), contacts: f.people.clone(), ..Default::default() };
+                    ctx.save(vec![Item::Company(raw)], team_url)?;
+                }
             }
             Err(e) => ctx.task.log(format!("{name}: {e}")),
         }
@@ -410,6 +488,9 @@ pub struct Found {
     pub hiring: bool,
     pub structured: Vec<Item>,
     pub evidence_url: String,
+    /// Decision-makers named on a team, leadership or about page.
+    pub people: Vec<RawContact>,
+    pub people_url: Option<String>,
 }
 
 async fn enrich_one(ctx: &Ctx<'_>, website: &str, country: &str, max_pages: usize) -> Result<Found, String> {
@@ -436,7 +517,16 @@ async fn enrich_one(ctx: &Ctx<'_>, website: &str, country: &str, max_pages: usiz
     let mut hiring = false;
     let mut linkedin = None;
     let mut structured = Vec::new();
+    let mut people: Vec<RawContact> = Vec::new();
+    let mut people_url = None;
     for (url, html, kind) in &pages {
+        if matches!(*kind, "team" | "about" | "home") {
+            let found = people_in(html);
+            if !found.is_empty() && people.is_empty() {
+                people = found;
+                people_url = Some(url.clone());
+            }
+        }
         for e in emails_in(html) {
             // Keep addresses of this company's own domain, or any when the site has no domain of its own.
             let ok = match &domain {
@@ -464,7 +554,7 @@ async fn enrich_one(ctx: &Ctx<'_>, website: &str, country: &str, max_pages: usiz
         }
         structured.extend(ld_items(&lds, country, url).into_iter().filter(|i| matches!(i, Item::Job(_))));
     }
-    Ok(Found { emails: emails.into_iter().take(8).collect(), phones: phones.into_iter().collect(), careers, linkedin, hiring, structured, evidence_url: pages.last().map(|p| p.0.clone()).unwrap_or_default() })
+    Ok(Found { emails: emails.into_iter().take(8).collect(), phones: phones.into_iter().collect(), careers, linkedin, hiring, structured, evidence_url: pages.last().map(|p| p.0.clone()).unwrap_or_default(), people, people_url })
 }
 
 // ---------- change monitoring ----------
@@ -534,6 +624,26 @@ pub async fn watch_pages(ctx: &Ctx<'_>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn people_on_a_team_page() {
+        let html = r#"<html><body><nav><a>Notre Équipe</a></nav>
+          <h2>Notre Équipe</h2><p>Direction</p>
+          <div class="card"><h3>Amira Ben Salah</h3><p>Directrice Générale</p></div>
+          <div class="card"><h3>KARIM TRABELSI</h3><span>CTO &amp; Co-fondateur</span></div>
+          <div class="card"><h3>Sami Gharbi</h3><p>Engineering Manager</p></div>
+          <div class="card"><h3>Lina Haddad</h3><p>Développeuse front-end</p></div>
+          <script type="application/ld+json">{"@type":"Person","name":"Nour Jaziri","jobTitle":"Talent Acquisition Specialist","sameAs":["https://www.linkedin.com/in/nour"]}</script>
+          </body></html>"#;
+        let p = people_in(html);
+        let names: Vec<(&str, String)> = p.iter().map(|c| (c.name.as_str(), classify::role_kind(&c.role).to_string())).collect();
+        assert!(names.contains(&("Nour Jaziri", "hr".into())), "{names:?}");
+        assert!(names.contains(&("Amira Ben Salah", "executive".into())), "{names:?}");
+        assert!(names.contains(&("KARIM TRABELSI", "founder".into())), "{names:?}");
+        assert!(names.contains(&("Sami Gharbi", "manager".into())), "{names:?}");
+        assert!(!names.iter().any(|(n, _)| *n == "Lina Haddad" || n.contains("quipe")), "{names:?}");
+        assert_eq!(p.iter().find(|c| c.name == "Nour Jaziri").and_then(|c| c.linkedin.clone()).as_deref(), Some("https://www.linkedin.com/in/nour"));
+    }
 
     const LIST: &str = r#"<html><body><ul>
       <li class="co"><h3>Acme Industries</h3><span class="tel">71 234 567</span><a class="site" href="/acme">site</a><a href="mailto:rh@acme.tn">mail</a></li>

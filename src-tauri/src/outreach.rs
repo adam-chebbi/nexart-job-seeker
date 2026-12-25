@@ -231,7 +231,7 @@ fn pick_recipient(c: &Connection, company_id: i64) -> rusqlite::Result<Option<(O
     let row = c
         .query_row(
             "SELECT id, email, name, role_kind FROM contacts WHERE company_id=?1 AND email IS NOT NULL AND opted_out=0 AND COALESCE(email_kind,'') <> 'bounced'
-             ORDER BY CASE WHEN role_kind IN ('hr','recruiter') THEN 0 WHEN email_kind='person' THEN 1 WHEN role_kind IN ('founder','executive') THEN 1 ELSE 2 END, id LIMIT 1",
+             ORDER BY CASE WHEN role_kind IN ('hr','recruiter') THEN 0 WHEN email_kind='person' THEN 1 WHEN role_kind IN ('founder','executive','manager') THEN 1 ELSE 2 END, id LIMIT 1",
             [company_id],
             |r| Ok((Some(r.get::<_, i64>(0)?), r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?)),
         )

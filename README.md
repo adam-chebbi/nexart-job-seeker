@@ -21,6 +21,14 @@ the repository secrets `TAURI_SIGNING_PRIVATE_KEY` /
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Losing it means installed copies can no
 longer update themselves.
 
+## Health monitor
+Every installed copy checks itself every 15 minutes: database, internet,
+sources, email, AI, automation, updates, and errors. A crash or an unclean
+exit is detected on the next start and shown (with a Windows notification).
+The status bar always shows the level. Today → Health lists the checks and the
+error log; "Report on GitHub" opens a pre-filled issue with personal details
+masked. Nothing is sent automatically.
+
 ## Run
 
 ```
@@ -43,7 +51,7 @@ the respect promises → start.
 ## Where things are
 | Place | What |
 |---|---|
-| Today | Overview, Live activity (every background task, its reason, log, Stop; the automation browser live) |
+| Today | Overview, Live activity (every background task, its reason, log, Stop; the automation browser live), Health (checks, error log, crash detection, report on GitHub) |
 | Find | Companies and map, job offers, tenders and news |
 | Apply | Applications (prepare → review → queue → sent and replies), CV and letter suggestions |
 | Sources | Source manager, scraper builder, import and export (Excel, CSV, JSON) |

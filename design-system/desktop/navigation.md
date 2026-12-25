@@ -6,7 +6,7 @@ Five places (Alt+1…5), each with two or three screens as tabs. Defined once in
 
 | Place | Screens |
 |---|---|
-| Today | Overview · Live activity |
+| Today | Overview · Live activity · Health |
 | Find | Companies and map · Job offers · Tenders and news |
 | Apply | Applications · CV and letter |
 | Sources | Source manager · Scraper builder · Import and export |

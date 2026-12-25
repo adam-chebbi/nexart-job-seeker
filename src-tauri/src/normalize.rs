@@ -110,6 +110,8 @@ pub struct RawTender {
 pub struct RawSignal {
     pub title: String,
     pub url: String,
+    /// SIREN or RNE id when the source gives it: links exactly, before names.
+    pub legal_id: Option<String>,
     pub summary: Option<String>,
     pub published_at: Option<i64>,
     pub country: Option<String>,
@@ -593,7 +595,14 @@ pub fn upsert_signal(tx: &Transaction, raw: RawSignal, p: &Prov) -> Result<bool,
     }
     let text = format!("{} {}", raw.title, raw.summary.clone().unwrap_or_default());
     let kind = classify::signal_kind(&text);
-    let company_id = match_company_in_text(tx, &raw.title).map_err(|e| e.to_string())?;
+    let by_id: Option<i64> = match raw.legal_id.as_deref() {
+        Some(id) => tx.query_row("SELECT id FROM companies WHERE legal_id=?1", [id], |r| r.get(0)).optional().map_err(|e| e.to_string())?,
+        None => None,
+    };
+    let company_id = match by_id {
+        Some(id) => Some(id),
+        None => match_company_in_text(tx, &raw.title).map_err(|e| e.to_string())?,
+    };
     let n = tx
         .execute(
             "INSERT OR IGNORE INTO signals(title, url, summary, kind, published_at, country, company_id, source_id, created) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",

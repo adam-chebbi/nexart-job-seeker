@@ -61,6 +61,7 @@ export function SourcesScreen() {
 function SourceList({ list, reload }: { list: Source[]; reload(): void }) {
   const { tasks, go } = useStore();
   const [keyFor, setKeyFor] = useState<Source | null>(null);
+  const [engineFor, setEngineFor] = useState<Source | null>(null);
   const runningIds = new Set(tasks.filter((x) => x.status === "running" || x.status === "waiting").map((x) => x.title));
   const patch = async (s: Source, p: Parameters<typeof api.sourceUpdate>[1]) => {
     try {
@@ -123,12 +124,17 @@ function SourceList({ list, reload }: { list: Source[]; reload(): void }) {
                     <Icon name="key" size={14} /> {s.hasKey ? t("Change key") : t("Add your key")}
                   </button>
                 )}
+                {s.kind === "web-search" && (
+                  <button className="btn btn-small" onClick={() => setEngineFor(s)}>
+                    <Icon name="globe" size={14} /> {s.hasKey || s.config.instance ? t("Search engine") : t("Choose a free search engine")}
+                  </button>
+                )}
                 {s.kind === "crawler" && (
                   <button className="btn btn-small" onClick={() => go("builder", s.id)}>
                     <Icon name="builder" size={14} /> {t("Rules")}
                   </button>
                 )}
-                <button className={`btn btn-small ${busy ? "is-loading" : ""}`} disabled={busy || s.kind === "import" || (s.needsKey && !s.hasKey)} onClick={() => void run(s)}>
+                <button className={`btn btn-small ${busy ? "is-loading" : ""}`} disabled={busy || s.kind === "import" || (s.needsKey && !s.hasKey) || (s.kind === "web-search" && !s.hasKey && !s.config.instance)} onClick={() => void run(s)}>
                   <Icon name="play" size={14} /> {t("Run now")}
                 </button>
                 {!s.builtin && (
@@ -151,6 +157,7 @@ function SourceList({ list, reload }: { list: Source[]; reload(): void }) {
           </li>
         );
       })}
+      {engineFor && <EngineDialog s={engineFor} onClose={() => setEngineFor(null)} onSaved={() => (setEngineFor(null), reload())} />}
       {keyFor && <KeyDialog s={keyFor} onClose={() => setKeyFor(null)} onSaved={() => (setKeyFor(null), reload())} />}
     </ul>
   );
@@ -184,6 +191,56 @@ function KeyDialog({ s, onClose, onSaved }: { s: Source; onClose(): void; onSave
       <Field label={t("Key")} hint={t("Stored in Windows Credential Manager, never in the database or in exports.")}>
         <input type="password" value={v} onChange={(e) => setV(e.target.value)} autoComplete="off" />
       </Field>
+    </Modal>
+  );
+}
+
+/** Web search engine: your own SearXNG (free) or Brave Search's free plan. */
+function EngineDialog({ s, onClose, onSaved }: { s: Source; onClose(): void; onSaved(): void }) {
+  const [instance, setInstance] = useState(String(s.config.instance ?? ""));
+  const [key, setKey] = useState("");
+  const save = async () => {
+    try {
+      const url = instance.trim().replace(/\/+$/, "");
+      if (url && !/^https?:\/\//.test(url)) throw new Error(t("The address starts with http:// or https://"));
+      await api.sourceUpdate(s.id, { config: { ...s.config, instance: url } });
+      if (key.trim()) await api.sourceSetKey(s.id, key.trim());
+      onSaved();
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  };
+  return (
+    <Modal
+      title={t("Free search engine")}
+      size="sm"
+      onClose={onClose}
+      foot={
+        <>
+          {s.hasKey && (
+            <button className="btn btn-ghost" onClick={() => void api.sourceSetKey(s.id, "").then(onSaved)}>
+              {t("Forget the Brave key")}
+            </button>
+          )}
+          <button className="btn btn-ghost" onClick={onClose}>
+            {t("Cancel")}
+          </button>
+          <button className="btn btn-primary" onClick={() => void save()}>
+            {t("Save")}
+          </button>
+        </>
+      }
+    >
+      <p>{t("Choose one. A Brave key is used first when both are set.")}</p>
+      <Field label={t("Your SearXNG address")} hint={t("SearXNG is free and open source. Run it on your computer (for example with Docker) and turn on the json format in its settings.yml. Public instances usually refuse apps.")}>
+        <input value={instance} onChange={(e) => setInstance(e.target.value)} placeholder="http://localhost:8080" />
+      </Field>
+      <Field label={s.hasKey ? t("Brave Search key (saved; paste to replace)") : t("Brave Search key")} hint={t("From brave.com/search/api: the free plan gives a monthly allowance of searches. Stored in Windows Credential Manager.")}>
+        <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />
+      </Field>
+      <button className="link small" onClick={() => void openExternal("https://docs.searxng.org/admin/installation-docker.html")}>
+        {t("How to run SearXNG")}
+      </button>
     </Modal>
   );
 }

@@ -110,7 +110,7 @@ function News() {
           {data.map((s) => (
             <li key={s.id}>
               <div className="row-gap">
-                <Pill tone={s.kind === "hiring" ? "info" : s.kind === "funding" || s.kind === "expansion" ? "success" : "neutral"}>{t(SIGNAL_LABEL[s.kind] ?? "News")}</Pill>
+                <Pill tone={s.kind === "risk" ? "warning" : s.kind === "hiring" ? "info" : s.kind === "funding" || s.kind === "expansion" ? "success" : "neutral"}>{t(SIGNAL_LABEL[s.kind] ?? "News")}</Pill>
                 <button className="link" onClick={() => void openExternal(s.url)}>
                   {s.title}
                 </button>

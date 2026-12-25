@@ -302,6 +302,8 @@ CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, a
 CREATE INDEX IF NOT EXISTS audit_at ON audit(at DESC);
 
 CREATE TABLE IF NOT EXISTS ai_usage (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, purpose TEXT NOT NULL, input_tokens INTEGER, output_tokens INTEGER, cached INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS app_errors (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, area TEXT NOT NULL, message TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', version TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS app_errors_at ON app_errors(at DESC);
 CREATE TABLE IF NOT EXISTS ai_cache (key TEXT PRIMARY KEY, text TEXT NOT NULL, model TEXT NOT NULL, at INTEGER NOT NULL);
 "#;
 
@@ -642,7 +644,7 @@ pub fn overview(db: &Db) -> Result<Overview, String> {
             with_hr_email: n("SELECT COUNT(DISTINCT company_id) FROM contacts WHERE email IS NOT NULL AND role_kind IN ('hr','recruiter') AND opted_out=0")?,
             hiring: n("SELECT COUNT(*) FROM companies WHERE hiring=1")?,
             contacts: n("SELECT COUNT(*) FROM contacts")?,
-            executives: n("SELECT COUNT(*) FROM contacts WHERE role_kind IN ('executive','founder')")?,
+            executives: n("SELECT COUNT(*) FROM contacts WHERE role_kind IN ('executive','founder','manager')")?,
             jobs: n("SELECT COUNT(*) FROM jobs")?,
             jobs_week: c.query_row("SELECT COUNT(*) FROM jobs WHERE created>=?1", [week], |r| r.get(0))?,
             tenders: n("SELECT COUNT(*) FROM tenders")?,

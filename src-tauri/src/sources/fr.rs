@@ -6,12 +6,13 @@ use std::time::Duration;
 use super::Ctx;
 use crate::classify;
 use crate::db::{json_f64, json_str};
-use crate::normalize::{Item, RawCompany, RawContact, RawJob, RawTender};
+use crate::normalize::{Item, RawCompany, RawContact, RawJob, RawSignal, RawTender};
 
 const RECHERCHE: &str = "https://recherche-entreprises.api.gouv.fr/search";
 const FT_TOKEN: &str = "https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=%2Fpartenaire";
 const FT_SEARCH: &str = "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search";
 const BOAMP: &str = "https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records";
+const BODACC: &str = "https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales/records";
 const ANNUAIRE: &str = "https://api-lannuaire.service-public.fr/api/explore/v2.1/catalog/datasets/api-lannuaire-administration/records";
 
 fn departements(ctx: &Ctx) -> Result<Vec<String>, String> {
@@ -346,6 +347,68 @@ pub async fn boamp(ctx: &Ctx<'_>) -> Result<(), String> {
     Ok(())
 }
 
+/// A BODACC notice about a company (legal entity only: notices about sole
+/// traders name private individuals and are skipped). New companies become
+/// companies; insolvency proceedings become a "risk" signal.
+pub fn parse_bodacc(r: &Value) -> Option<Item> {
+    let nested = |k: &str| r.get(k).and_then(Value::as_str).and_then(|t| serde_json::from_str::<Value>(t).ok()).unwrap_or(Value::Null);
+    let person = nested("listepersonnes");
+    let person = person.get("personne").map(|p| if let Value::Array(a) = p { a.first().cloned().unwrap_or(Value::Null) } else { p.clone() }).unwrap_or(Value::Null);
+    if json_str(&person, &["typePersonne"]).as_deref() != Some("pm") {
+        return None;
+    }
+    let name = json_str(&person, &["denomination"]).or_else(|| json_str(r, &["commercant"]))?;
+    let siren = r.get("registre").and_then(Value::as_array).and_then(|a| a.iter().filter_map(Value::as_str).map(|s| s.replace(' ', "")).find(|s| s.len() == 9));
+    let url = json_str(r, &["url_complete"]).unwrap_or_else(|| "https://www.bodacc.fr".into());
+    let family = json_str(r, &["familleavis"]).unwrap_or_default();
+    let date = json_str(r, &["dateparution"]).and_then(|d| chrono::NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok()).and_then(|d| d.and_hms_opt(0, 0, 0)).map(|d| d.and_utc().timestamp_millis());
+    if family == "collective" {
+        let judgement = nested("jugement");
+        let nature = json_str(&judgement, &["nature"]).unwrap_or_else(|| "Procédure collective".into());
+        return Some(Item::Signal(RawSignal { title: format!("{name} : {nature} (procédure collective)"), url, summary: json_str(&judgement, &["complementJugement"]), published_at: date, country: Some("FR".into()), legal_id: siren }));
+    }
+    let site = nested("listeetablissements");
+    let est = site.get("etablissement").map(|e| if let Value::Array(a) = e { a.first().cloned().unwrap_or(Value::Null) } else { e.clone() }).unwrap_or(Value::Null);
+    Some(Item::Company(RawCompany {
+        name,
+        legal_id: siren,
+        legal_id_kind: Some("SIREN".into()),
+        country: "FR".into(),
+        governorate: json_str(r, &["numerodepartement"]),
+        city: json_str(r, &["ville"]),
+        delegation: json_str(r, &["ville"]),
+        postcode: json_str(r, &["cp"]),
+        activity: json_str(&est, &["activite"]).map(|a| a.chars().take(300).collect()),
+        description: Some(format!("{} — BODACC {}", json_str(r, &["familleavis_lib"]).unwrap_or_default(), json_str(r, &["dateparution"]).unwrap_or_default())),
+        ..Default::default()
+    }))
+}
+
+/// BODACC: new companies and insolvency proceedings in the chosen départements.
+pub async fn bodacc(ctx: &Ctx<'_>) -> Result<(), String> {
+    let deps = departements(ctx)?;
+    let max = ctx.max_items();
+    let per = (max / deps.len()).clamp(20, 100);
+    let families: Vec<String> = ctx.source.config.get("families").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_else(|| vec!["creation".into(), "collective".into()]);
+    for (i, dep) in deps.iter().enumerate() {
+        for fam in &families {
+            if ctx.task.stopped() {
+                return Ok(());
+            }
+            let why = if fam == "collective" { "Insolvency proceedings, so you can avoid applying to a company in difficulty." } else { "Companies just registered: young companies often hire their first people." };
+            ctx.task.step(format!("BODACC {fam} in {dep}"), why);
+            ctx.task.progress(i, deps.len());
+            let q = vec![("limit", per.min(100).to_string()), ("order_by", "dateparution desc".to_string()), ("refine", format!("numerodepartement:{dep}")), ("refine", format!("familleavis:{fam}"))];
+            let rows = ods_records(ctx, BODACC, &q).await?;
+            ctx.save(rows.iter().filter_map(parse_bodacc).collect(), "https://www.bodacc.fr")?;
+            if !ctx.task.sleep(500).await {
+                return Ok(());
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn parse_annuaire(r: &Value, dep: &str) -> Option<RawCompany> {
     let name = json_str(r, &["nom"])?;
     let addr = inner(r.get("adresse").unwrap_or(&Value::Null));
@@ -415,6 +478,27 @@ pub async fn communes(http: &reqwest::Client, dep: &str) -> Result<Vec<(String, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bodacc_keeps_companies_and_flags_insolvency() {
+        let pm = json!({"familleavis":"creation","familleavis_lib":"Créations","dateparution":"2026-12-24","numerodepartement":"75","ville":"Paris","cp":"75008","registre":["134204635","134 204 635"],
+            "listepersonnes":"{\"personne\": {\"typePersonne\": \"pm\", \"denomination\": \"ACME LABS\"}}","listeetablissements":"{\"etablissement\": {\"activite\": \"Édition de logiciels\"}}","url_complete":"https://www.bodacc.fr/x"});
+        match parse_bodacc(&pm) {
+            Some(Item::Company(c)) => {
+                assert_eq!(c.name, "ACME LABS");
+                assert_eq!(c.legal_id.as_deref(), Some("134204635"));
+                assert_eq!(c.activity.as_deref(), Some("Édition de logiciels"));
+            }
+            other => panic!("{other:?}"),
+        }
+        let pp = json!({"familleavis":"creation","listepersonnes":"{\"personne\": {\"typePersonne\": \"pp\", \"nom\": \"Derouet\"}}","commercant":"Derouet, Louis"});
+        assert!(parse_bodacc(&pp).is_none(), "private individuals are skipped");
+        let col = json!({"familleavis":"collective","dateparution":"2026-12-20","listepersonnes":"{\"personne\": {\"typePersonne\": \"pm\", \"denomination\": \"OLDCO\"}}","jugement":"{\"nature\": \"Jugement d'ouverture de liquidation judiciaire\"}"});
+        match parse_bodacc(&col) {
+            Some(Item::Signal(s)) => assert_eq!(classify::signal_kind(&s.title), "risk"),
+            other => panic!("{other:?}"),
+        }
+    }
 
     #[test]
     fn reads_a_directory_result() {

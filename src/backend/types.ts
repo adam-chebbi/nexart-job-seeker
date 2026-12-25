@@ -63,7 +63,7 @@ export interface Overview {
 
 export interface CompanyFilter {
   q: string; country?: string | null; regions: string[]; delegations: string[]; sectors: string[]; sizes: string[]; kinds: string[]; statuses: string[];
-  contact: "" | "any" | "email" | "hr"; hiring: boolean; minScore: number; bbox?: [number, number, number, number] | null; withCoords: boolean; sort: string; limit: number; offset: number;
+  contact: "" | "any" | "email" | "hr" | "decision"; hiring: boolean; minScore: number; bbox?: [number, number, number, number] | null; withCoords: boolean; sort: string; limit: number; offset: number;
 }
 export interface JobFilter { q: string; country?: string | null; regions: string[]; contracts: string[]; days: number; statuses: string[]; limit: number; offset: number }
 export interface Page<T> { rows: T[]; total: number }
@@ -132,4 +132,33 @@ export interface UpdateInfo {
   current: string;
   notes?: string | null;
   date?: string | null;
+}
+
+export interface HealthCheck {
+  id: string;
+  label: string;
+  status: "ok" | "warn" | "error";
+  detail: string;
+  screen?: string | null;
+}
+export interface ErrorRow {
+  id: number;
+  at: number;
+  area: string;
+  message: string;
+  detail: string;
+  version: string;
+}
+export interface HealthReport {
+  version: string;
+  os: string;
+  generated: number;
+  level: "ok" | "warn" | "error";
+  checks: HealthCheck[];
+  errors: ErrorRow[];
+  lastSession?: string | null;
+}
+export interface HealthPulse {
+  level: "ok" | "warn" | "error";
+  problems: string[];
 }

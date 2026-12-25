@@ -15,7 +15,20 @@
 .needs-row:empty { display: none; }
 .automation-switch { justify-content: flex-start; }
 .shell.collapsed .automation-switch { justify-content: center; padding: 0; }
-.status-open { margin-inline-start: auto; flex: none; }
+.status-health { margin-inline-start: auto; flex: none; gap: var(--space-1-5); }
+.status-open { flex: none; }
+.dot.warn { background: var(--color-warning); }
+.dot.failed { background: var(--color-error); }
+
+/* ---------- health ---------- */
+.health-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-3); list-style: none; padding: 0; margin: 0 0 var(--space-6); }
+.health-check { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.health-check.is-warn { border-inline-start: var(--border-width-accent) solid var(--color-warning); }
+.health-check.is-error { border-inline-start: var(--border-width-accent) solid var(--color-error); }
+.health-check .dot { margin-block-start: var(--space-1-5); }
+.health-check h3 { font-size: var(--text-sm); font-weight: var(--weight-semibold); margin: 0 0 var(--space-1); }
+.health-log td { vertical-align: top; }
+.health-log pre { margin: var(--space-1) 0 0; white-space: pre-wrap; word-break: break-word; font-size: var(--text-xs); color: var(--color-text-muted); max-height: 160px; overflow: auto; }
 .status-progress { width: 80px; height: 4px; border-radius: var(--radius-xs); background: linear-gradient(to right, var(--color-secondary) var(--p), var(--color-border) var(--p)); flex: none; }
 .sticky-actions { position: sticky; bottom: 0; display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-3); background: var(--color-bg); border-block-start: var(--border-width) solid var(--color-divider); }
 

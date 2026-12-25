@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { api } from "../backend";
 import { t } from "../i18n";
 
 /** If one screen fails, the rest of the app keeps working; data is already saved in the core. */
@@ -9,8 +10,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return { error };
   }
 
-  componentDidCatch(error: Error) {
+  componentDidCatch(error: Error, info: { componentStack?: string | null }) {
     console.error("Screen failed:", error);
+    void api.errorLog("screen", error.message, `${error.stack ?? ""}\n${info.componentStack ?? ""}`).catch(() => {});
   }
 
   render() {

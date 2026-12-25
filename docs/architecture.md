@@ -2,7 +2,7 @@
 
 ```
 React UI (src/) ──invoke/events──► Rust core (src-tauri/src/)
-                                     ├─ sources/   connectors: open data APIs, RSS, OSM, crawler (rules), packs
+                                     ├─ sources/   connectors: open data APIs, Wikidata, GDELT, web search, RSS, OSM, crawler (rules), packs
                                      ├─ normalize  dedup + entity matching (legal ids, domain, name+place, fuzzy)
                                      ├─ classify   sector, role, kind (rules first, AI only for leftovers)
                                      ├─ scoring    match score + human reasons
@@ -14,6 +14,8 @@ React UI (src/) ──invoke/events──► Rust core (src-tauri/src/)
                                      ├─ compliance retention, opt-outs, deletion requests, consents, audit
                                      ├─ export     xlsx / csv / json
                                      ├─ scheduler  daily/weekly/monthly runs, sending window, inbox checks
+                                     ├─ health     checks, error log, crash and unclean-exit detection
+                                     ├─ updates    signed self-update from GitHub releases
                                      └─ db         one SQLite file (WAL), provenance table "evidence"
 ```
 
@@ -29,4 +31,4 @@ Messages and Campaigns, Opt-outs, Consents, Audit log.
 4. Free-only mode; on a rate or quota error the model rests and the next one in the chain answers.
 
 ## Events
-`activity` (task start/step/log/end), `browser-frame` (live view), `tray-pause`.
+`activity` (task start/step/log/end), `browser-frame` (live view), `tray-pause`, `health` (level and problems), `update-available`.

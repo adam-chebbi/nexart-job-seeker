@@ -13,6 +13,7 @@ mod compliance;
 mod db;
 mod export;
 mod geo;
+mod health;
 mod mail;
 mod normalize;
 mod outreach;
@@ -746,14 +747,20 @@ fn reveal_data(app: AppHandle, core: Core) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn update_check(app: AppHandle) -> Result<Option<updates::UpdateInfo>, String> {
-    updates::check(&app).await
+async fn update_check(app: AppHandle, core: Core<'_>) -> Result<Option<updates::UpdateInfo>, String> {
+    let r = updates::check(&app).await;
+    updates::record(&core.db, &r);
+    r
 }
 
 #[tauri::command]
 async fn update_install(app: AppHandle, core: Core<'_>) -> Result<(), String> {
     core.db.audit("you", "update", "Installing a new version");
-    updates::install(app).await
+    let r = updates::install(app).await;
+    if let Err(e) = &r {
+        health::log(&core.db, "update", "The update was not installed", e);
+    }
+    r
 }
 
 #[tauri::command]
@@ -766,6 +773,27 @@ fn update_auto_set(core: Core, on: bool) -> Result<(), String> {
     core.db.set_setting("updates.auto", &on)
 }
 
+#[tauri::command]
+async fn health_report(core: Core<'_>) -> Result<health::Report, String> {
+    Ok(health::report(&core).await)
+}
+
+/// Errors seen by the interface (a screen that failed, an unhandled rejection).
+#[tauri::command]
+fn error_log(core: Core, area: String, message: String, detail: String) {
+    health::log(&core.db, &area, &message, &detail);
+}
+
+#[tauri::command]
+fn errors_clear(core: Core) -> Result<(), String> {
+    health::clear(&core.db)
+}
+
+#[tauri::command]
+fn health_dismiss_session(core: Core) -> Result<(), String> {
+    core.db.set_setting::<Option<String>>("health.lastSession", &None)
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -775,7 +803,9 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
+            health::install_panic_hook(&dir);
             let db = Db::open(&dir.join("jobseeker.db"))?;
+            health::on_start(&db, &dir);
             sources::seed(&db)?;
             let core = Arc::new(AppCore {
                 db,
@@ -791,7 +821,8 @@ pub fn run() {
             app.manage(core.clone());
             app.manage(tray::TrayState::default());
             tray::build(app.handle())?;
-            updates::start(app.handle().clone());
+            updates::start(app.handle().clone(), core.clone());
+            health::start(app.handle().clone(), core.clone());
             scheduler::start(app.handle().clone(), core);
             Ok(())
         })
@@ -815,8 +846,16 @@ pub fn run() {
             export_data, import_columns, import_data,
             compliance_sources, optouts_list, optout_add, deletion_find, deletion_execute, deletion_requests, personal_export, retention_get, retention_save, retention_run, consents_list, consent_record, audit_list, delete_everything, reveal_data,
             update_check, update_install, update_auto_get, update_auto_set,
+            health_report, error_log, errors_clear, health_dismiss_session,
             tray::tray_set,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Nexart Job Seeker");
+        .build(tauri::generate_context!())
+        .expect("error while running Nexart Job Seeker")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event
+                && let Ok(dir) = app.path().app_data_dir()
+            {
+                health::on_clean_exit(&dir);
+            }
+        });
 }

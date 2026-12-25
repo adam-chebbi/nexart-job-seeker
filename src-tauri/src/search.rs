@@ -82,6 +82,7 @@ pub fn company_where(f: &CompanyFilter, args: &mut Vec<Sql>) -> String {
     match f.contact.as_str() {
         "email" => w.push("EXISTS (SELECT 1 FROM contacts k WHERE k.company_id=c.id AND k.email IS NOT NULL AND k.opted_out=0)".into()),
         "hr" => w.push("EXISTS (SELECT 1 FROM contacts k WHERE k.company_id=c.id AND k.email IS NOT NULL AND k.opted_out=0 AND k.role_kind IN ('hr','recruiter'))".into()),
+        "decision" => w.push("EXISTS (SELECT 1 FROM contacts k WHERE k.company_id=c.id AND k.opted_out=0 AND k.role_kind IN ('founder','executive','manager'))".into()),
         _ => {}
     }
     if f.hiring {
@@ -181,7 +182,7 @@ pub fn company(db: &Db, id: i64) -> Result<CompanyDetail, String> {
     let (score, reasons) = crate::scoring::reasons(db, id)?;
     db.with(|c| {
         let company = c.query_row(&format!("SELECT {COMPANY_COLS} FROM companies c WHERE c.id=?1"), [id], company_row)?;
-        let contacts = c.prepare(&format!("SELECT {CONTACT_COLS} FROM contacts WHERE company_id=?1 ORDER BY CASE role_kind WHEN 'hr' THEN 0 WHEN 'recruiter' THEN 1 WHEN 'founder' THEN 2 WHEN 'executive' THEN 3 ELSE 4 END, email IS NULL"))?.query_map([id], contact_row)?.collect::<rusqlite::Result<_>>()?;
+        let contacts = c.prepare(&format!("SELECT {CONTACT_COLS} FROM contacts WHERE company_id=?1 ORDER BY CASE role_kind WHEN 'hr' THEN 0 WHEN 'recruiter' THEN 1 WHEN 'founder' THEN 2 WHEN 'executive' THEN 3 WHEN 'manager' THEN 4 ELSE 5 END, email IS NULL"))?.query_map([id], contact_row)?.collect::<rusqlite::Result<_>>()?;
         let jobs = c.prepare(&format!("SELECT {JOB_COLS} FROM jobs j WHERE j.company_id=?1 ORDER BY j.posted_at DESC LIMIT 50"))?.query_map([id], job_row)?.collect::<rusqlite::Result<_>>()?;
         let signals = c.prepare("SELECT id, title, url, summary, kind, published_at, country, company_id, source_id, created FROM signals WHERE company_id=?1 ORDER BY COALESCE(published_at, created) DESC LIMIT 30")?.query_map([id], signal_row)?.collect::<rusqlite::Result<_>>()?;
         let evidence = c

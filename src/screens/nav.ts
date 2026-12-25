@@ -7,7 +7,7 @@ import type { Screen } from "../store";
 export type Place = "home" | "find" | "apply" | "data" | "settings";
 
 export const PLACES: { id: Place; label: string; key: string; icon: IconName; screens: Screen[] }[] = [
-  { id: "home", label: "Today", key: "1", icon: "home", screens: ["today", "monitor"] },
+  { id: "home", label: "Today", key: "1", icon: "home", screens: ["today", "monitor", "health"] },
   { id: "find", label: "Find", key: "2", icon: "search", screens: ["companies", "jobs", "market"] },
   { id: "apply", label: "Apply", key: "3", icon: "send", screens: ["outreach", "tailor"] },
   { id: "data", label: "Sources", key: "4", icon: "connections", screens: ["sources", "builder", "dataio"] },
@@ -17,6 +17,7 @@ export const PLACES: { id: Place; label: string; key: string; icon: IconName; sc
 export const NAV: { id: Screen; label: string; icon: IconName }[] = [
   { id: "today", label: "Overview", icon: "home" },
   { id: "monitor", label: "Live activity", icon: "activity" },
+  { id: "health", label: "Health", icon: "check" },
   { id: "companies", label: "Companies and map", icon: "company" },
   { id: "jobs", label: "Job offers", icon: "work" },
   { id: "market", label: "Tenders and news", icon: "news" },

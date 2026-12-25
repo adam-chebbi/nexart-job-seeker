@@ -149,16 +149,24 @@ pub fn size_from_tranche(code: &str) -> Option<&'static str> {
 }
 
 pub fn role_kind(role: &str) -> &'static str {
-    let r = format!(" {} ", fold(role));
+    let r = format!(" {} ", fold(role).replace(['-', '/', ',', '&', '(', ')', '|'], " "));
     let has = |ws: &[&str]| ws.iter().any(|w| r.contains(w));
-    if has(&["drh", " rh ", "ressources humaines", "human resources", " hr ", "talent", "people ", "charge de recrutement", "responsable du personnel"]) {
+    if has(&["drh", " rh ", "ressources humaines", "human resources", " hr ", "talent", "people ", "charge de recrutement", "responsable du personnel", "capital humain", "human capital"]) {
         "hr"
-    } else if has(&["recrut", "recruit", "sourcing", "headhunter", "chasseur"]) {
+    } else if has(&["recrut", "recruit", "sourcing", "headhunter", "chasseur", "executive search"]) {
         "recruiter"
-    } else if has(&["fondat", "founder", "co-founder", "cofondat"]) {
+    } else if has(&["fondat", "founder", "co founder", "cofondat"]) {
         "founder"
-    } else if has(&["president", "directeur", "director", "gerant", "ceo", " dg ", "pdg", "cto", "cfo", "coo", "chief", "managing", "head of", "associe", "partner", "administrateur", "owner", "proprietaire"]) {
+    } else if has(&[
+        "president", "directeur", "directrice", "director", "gerant", " ceo ", " dg ", " pdg ", " cto ", " cfo ", " coo ", " cio ", " cmo ", " cdo ", " ciso ", "chief", "managing", "head of", "associe", "partner",
+        "administrateur", "owner", "proprietaire", "dirigeant", "vice president", " vp ", " svp ", "general manager", "country manager",
+    ]) {
         "executive"
+    } else if has(&[
+        "engineering manager", "tech lead", "technical lead", "team lead", "lead developer", "lead dev", "lead engineer", "chef d equipe", "chef de projet", "project manager", "product manager",
+        "responsable technique", "responsable informatique", "responsable it", "it manager", "manager", "responsable",
+    ]) {
+        "manager"
     } else {
         "other"
     }
@@ -185,7 +193,9 @@ pub fn email_kind(email: &str) -> &'static str {
 pub fn signal_kind(text: &str) -> &'static str {
     let t = fold(text);
     let has = |ws: &[&str]| ws.iter().any(|w| t.contains(w));
-    if has(&["recrute", "recrutement", "embauche", "hiring", "is hiring", "offres d'emploi", "postes a pourvoir", "creation d'emplois", "creer des emplois", "emplois"]) {
+    if has(&["procedure collective", "redressement judiciaire", "liquidation judiciaire", "procedure de sauvegarde", "faillite", "insolvency", "plan social", "licenciements", "layoffs", "cessation d'activite", "cessation des paiements"]) {
+        "risk"
+    } else if has(&["recrute", "recrutement", "embauche", "hiring", "is hiring", "offres d'emploi", "postes a pourvoir", "creation d'emplois", "creer des emplois", "emplois"]) {
         "hiring"
     } else if has(&["leve", "levee de fonds", "raises", "funding", "investit", "investissement", "serie a", "series a", "seed", "financement"]) {
         "funding"
@@ -230,6 +240,10 @@ pub struct ScoreInput<'a> {
     pub other_emails: i64,
     pub has_phone: bool,
     pub text: String,
+    /// Founders, executives or hiring managers named by a source.
+    pub decision_makers: i64,
+    /// Insolvency or layoffs reported in the last 12 months.
+    pub risk: bool,
 }
 
 /// A score out of 100 and the reasons, in the order they matter.
@@ -264,6 +278,10 @@ pub fn score(c: &ScoreInput, t: &Targets) -> (i64, Vec<String>) {
         s += 4;
         why.push("contact:phone".into());
     }
+    if c.decision_makers > 0 {
+        s += 6;
+        why.push("contact:decision".into());
+    }
     if c.jobs > 0 {
         s += 15;
         why.push("hiring:jobs".into());
@@ -284,12 +302,22 @@ pub fn score(c: &ScoreInput, t: &Targets) -> (i64, Vec<String>) {
         s += 5;
         why.push("text:skills".into());
     }
+    if c.risk {
+        s = (s - 40).max(0);
+        why.insert(0, "risk:signal".into());
+    }
     (s.min(100), why)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn risk_news_comes_first() {
+        assert_eq!(signal_kind("Redressement judiciaire : la société qui recrutait"), "risk");
+        assert_eq!(signal_kind("Acme recrute 40 ingénieurs"), "hiring");
+    }
 
     #[test]
     fn rules_place_companies() {
@@ -308,6 +336,13 @@ mod tests {
         assert_eq!(role_kind("Chargée de recrutement"), "recruiter");
         assert_eq!(role_kind("Président"), "executive");
         assert_eq!(role_kind("Co-founder & CTO"), "founder");
+        assert_eq!(role_kind("CTO"), "executive");
+        assert_eq!(role_kind("Directrice Générale"), "executive");
+        assert_eq!(role_kind("Engineering Manager"), "manager");
+        assert_eq!(role_kind("Tech Lead Java"), "manager");
+        assert_eq!(role_kind("Talent Acquisition Specialist"), "hr");
+        assert_eq!(role_kind("Développeur web"), "other");
+        assert_eq!(role_kind("Directeur"), "executive");
         assert_eq!(email_kind("rh@acme.tn"), "hr");
         assert_eq!(email_kind("recrutement.tunis@acme.tn"), "hr");
         assert_eq!(email_kind("contact@acme.tn"), "generic");
@@ -324,11 +359,11 @@ mod tests {
     #[test]
     fn score_rewards_fit_and_contactability() {
         let t = Targets { country: "TN".into(), regions: vec!["Tunis".into()], target_sectors: vec!["it_software".into()], skills: vec!["React".into()], ..Default::default() };
-        let good = ScoreInput { sector: Some("it_software"), governorate: Some("Tunis"), delegation: None, country: "TN", size: Some("10-49"), hiring: true, jobs: 2, hr_emails: 1, other_emails: 0, has_phone: true, text: "Développement React".into() };
+        let good = ScoreInput { sector: Some("it_software"), governorate: Some("Tunis"), delegation: None, country: "TN", size: Some("10-49"), hiring: true, jobs: 2, hr_emails: 1, other_emails: 0, has_phone: true, text: "Développement React".into(), decision_makers: 1, risk: false };
         let (s, why) = score(&good, &t);
         assert!(s >= 90, "{s}");
         assert_eq!(why[0], "sector:match");
-        let weak = ScoreInput { sector: Some("retail"), governorate: Some("Sfax"), delegation: None, country: "TN", size: None, hiring: false, jobs: 0, hr_emails: 0, other_emails: 0, has_phone: false, text: String::new() };
+        let weak = ScoreInput { sector: Some("retail"), governorate: Some("Sfax"), delegation: None, country: "TN", size: None, hiring: false, jobs: 0, hr_emails: 0, other_emails: 0, has_phone: false, text: String::new(), decision_makers: 0, risk: false };
         assert!(score(&weak, &t).0 < 20);
     }
 }

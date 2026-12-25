@@ -13,6 +13,9 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::AppCore;
+use crate::db::{Db, now_ms};
+use crate::health;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,7 +43,16 @@ pub async fn install(app: AppHandle) -> Result<(), String> {
     app.restart();
 }
 
-pub fn start(app: AppHandle) {
+/// Keeps the last check's outcome for the Health screen.
+pub fn record(db: &Db, r: &Result<Option<UpdateInfo>, String>) {
+    let state = match r {
+        Ok(found) => health::UpdateState { at: now_ms(), ok: true, latest: found.as_ref().map(|u| u.version.clone()), error: None },
+        Err(e) => health::UpdateState { at: now_ms(), ok: false, latest: None, error: Some(e.clone()) },
+    };
+    health::record_update(db, state);
+}
+
+pub fn start(app: AppHandle, core: Arc<AppCore>) {
     // A development build must never replace itself with a release.
     if cfg!(debug_assertions) {
         return;
@@ -48,7 +60,9 @@ pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(20)).await;
         loop {
-            if let Ok(Some(info)) = check(&app).await {
+            let r = check(&app).await;
+            record(&core.db, &r);
+            if let Ok(Some(info)) = r {
                 let _ = app.emit("update-available", info);
             }
             tokio::time::sleep(Duration::from_secs(6 * 3600)).await;

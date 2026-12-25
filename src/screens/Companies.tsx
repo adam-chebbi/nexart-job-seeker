@@ -83,6 +83,7 @@ export function CompaniesScreen() {
           <option value="any">{t("Has a contact")}</option>
           <option value="email">{t("Has an email")}</option>
           <option value="hr">{t("Has an HR email")}</option>
+          <option value="decision">{t("Has a named decision-maker")}</option>
         </select>
         <select value={String(f.minScore)} onChange={(e) => set({ minScore: Number(e.target.value) })} aria-label={t("Minimum match")}>
           <option value="0">{t("Any match")}</option>

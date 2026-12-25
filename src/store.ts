@@ -3,11 +3,11 @@
 // number that screens watch to reload after background work finishes.
 
 import { create } from "zustand";
-import { api, on, type AiStatus, type AppInfo, type Frame, type Profile, type Task } from "./backend";
+import { api, on, type AiStatus, type AppInfo, type Frame, type HealthPulse, type Profile, type Task } from "./backend";
 import { applyLang, getLang, type Lang } from "./i18n";
 
 export type Screen =
-  | "today" | "monitor"
+  | "today" | "monitor" | "health"
   | "companies" | "jobs" | "market"
   | "outreach" | "tailor"
   | "sources" | "builder" | "dataio"
@@ -33,6 +33,9 @@ interface State {
   ai: AiStatus | null;
   lang: Lang;
   dataVersion: number;
+  /** Health monitor: overall level and the problems, refreshed by the core. */
+  health: HealthPulse;
+  refreshHealth(): Promise<void>;
   boot(): Promise<void>;
   go(screen: Screen, arg?: string | null): void;
   openCompany(id: number | null): void;
@@ -57,10 +60,23 @@ export const useStore = create<State>((set, get) => ({
   ai: null,
   lang: getLang(),
   dataVersion: 0,
+  health: { level: "ok", problems: [] },
+
+  async refreshHealth() {
+    try {
+      const r = await api.healthReport();
+      const problems = r.checks.filter((c) => c.status !== "ok").map((c) => `${c.label}: ${c.detail}`);
+      if (r.lastSession) problems.unshift(r.lastSession);
+      set({ health: { level: r.lastSession && r.level === "ok" ? "warn" : r.level, problems } });
+    } catch {
+      /* the next pulse will try again */
+    }
+  },
 
   async boot() {
     const [info, profile, tasks, paused, ai] = await Promise.all([api.appInfo(), api.profileGet(), api.activityList(), api.activityState(), api.aiStatus()]);
     set({ info, profile: { ...emptyProfile(), ...(profile ?? {}) }, tasks, paused, ai });
+    window.setTimeout(() => void get().refreshHealth(), 4000);
     unlisten.forEach((u) => u());
     unlisten = await Promise.all([
       on<Task>("activity", (task) => {
@@ -72,6 +88,7 @@ export const useStore = create<State>((set, get) => ({
       }),
       on<Frame>("browser-frame", (frame) => set({ frame })),
       on<null>("tray-pause", () => void get().setPaused(!get().paused)),
+      on<HealthPulse>("health", (health) => set({ health })),
     ]);
   },
 

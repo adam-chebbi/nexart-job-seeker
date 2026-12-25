@@ -257,7 +257,7 @@ function Activity({ d }: { d: CompanyDetail }) {
         <ul className="plain-list">
           {d.signals.map((s) => (
             <li key={s.id}>
-              <Pill tone={s.kind === "hiring" ? "info" : "neutral"}>{t(SIGNAL_LABEL[s.kind] ?? "News")}</Pill>{" "}
+              <Pill tone={s.kind === "risk" ? "warning" : s.kind === "hiring" ? "info" : "neutral"}>{t(SIGNAL_LABEL[s.kind] ?? "News")}</Pill>{" "}
               <button className="link" onClick={() => void openExternal(s.url)}>
                 {s.title}
               </button>{" "}

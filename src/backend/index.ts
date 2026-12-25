@@ -121,6 +121,10 @@ export const api = {
   auditList: () => call<T.AuditRow[]>("audit_list"),
   deleteEverything: (typed: string) => call<void>("delete_everything", { typed }),
   revealData: () => call<void>("reveal_data"),
+  healthReport: () => call<T.HealthReport>("health_report"),
+  errorLog: (area: string, message: string, detail = "") => call<void>("error_log", { area, message, detail }),
+  errorsClear: () => call<void>("errors_clear"),
+  healthDismissSession: () => call<void>("health_dismiss_session"),
   updateCheck: () => call<T.UpdateInfo | null>("update_check"),
   updateInstall: () => call<void>("update_install"),
   updateAutoGet: () => call<boolean>("update_auto_get"),
@@ -149,6 +153,8 @@ const emptyFilterCalls = new Set(["companies_list", "jobs_list"]);
 function preview(cmd: string, args: Args): unknown {
   if (emptyFilterCalls.has(cmd)) return { rows: [], total: 0 };
   switch (cmd) {
+    case "health_report":
+      return { version: "preview", os: "browser", generated: Date.now(), level: "ok", checks: [], errors: [], lastSession: null };
     case "app_info":
       return { version: "preview", dataDir: "(browser preview)", onboarded: localStorage.getItem("nexart-js:preview-onboarded") === "1" };
     case "onboarding_finish":

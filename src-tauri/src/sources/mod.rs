@@ -7,6 +7,7 @@ pub mod fr;
 pub mod open;
 pub mod osm;
 pub mod packs;
+pub mod web;
 
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
@@ -48,8 +49,10 @@ const COLS: &str = "id, pack, kind, name, description, url, config, enabled, sch
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Source> {
     let id: String = r.get(0)?;
     let needs_key = r.get::<_, i64>(12)? != 0;
+    let kind: String = r.get(2)?;
     Ok(Source {
-        has_key: needs_key && key(&id).is_some(),
+        // Web search takes an optional key (Brave), so it is looked up too.
+        has_key: (needs_key || kind == "web-search") && key(&id).is_some(),
         id,
         pack: r.get(1)?,
         kind: r.get(2)?,
@@ -78,7 +81,7 @@ pub fn seed(db: &Db) -> Result<(), String> {
         for d in packs::DEFS {
             c.execute(
                 "INSERT INTO sources(id, pack, kind, name, description, url, config, schedule, permission, license, collects, needs_key, retention_days, builtin) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,1)
-                 ON CONFLICT(id) DO UPDATE SET name=excluded.name, description=excluded.description, permission=excluded.permission, license=excluded.license, collects=excluded.collects, needs_key=excluded.needs_key, retention_days=excluded.retention_days",
+                 ON CONFLICT(id) DO UPDATE SET name=excluded.name, description=excluded.description, permission=excluded.permission, license=excluded.license, collects=excluded.collects, needs_key=excluded.needs_key, retention_days=excluded.retention_days, config=CASE WHEN sources.kind='assisted' THEN excluded.config ELSE sources.config END",
                 params![d.id, d.pack, d.kind, d.name, d.description, d.url, (d.config)().to_string(), d.schedule, d.permission, d.license, serde_json::to_string(d.collects).unwrap_or_default(), d.needs_key as i64, d.retention_days],
             )?;
         }
@@ -277,6 +280,10 @@ pub async fn run(state: &crate::AppCore, id: &str, task: TaskHandle) -> Result<T
         "recherche-entreprises" => fr::recherche_entreprises(&ctx).await,
         "france-travail" => fr::france_travail(&ctx).await,
         "boamp" => fr::boamp(&ctx).await,
+        "bodacc" => fr::bodacc(&ctx).await,
+        "wikidata" => web::wikidata(&ctx).await,
+        "gdelt" => web::gdelt(&ctx).await,
+        "web-search" => web::web_search(&ctx).await,
         "annuaire-administration" => fr::annuaire_administration(&ctx).await,
         "osm" => osm::collect(&ctx).await,
         "places" => open::google_places(&ctx).await,

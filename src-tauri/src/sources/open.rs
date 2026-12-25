@@ -143,6 +143,7 @@ pub fn parse_feed(bytes: &[u8], country: &str) -> Result<Vec<RawSignal>, String>
                 summary: e.summary.map(|s| strip_html(&s.content)).filter(|s| !s.is_empty()),
                 published_at: e.published.or(e.updated).map(|d| d.timestamp().as_millisecond()),
                 country: Some(country.to_string()),
+                legal_id: None,
             })
         })
         .collect())
